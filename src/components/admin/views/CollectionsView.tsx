@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, Search, Receipt, BarChart3, ArrowUpRight, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, Search, Receipt, BarChart3, CalendarCheck, X } from 'lucide-react';
 import { CollectionRecord } from '@/types';
 import { AdminViewId } from '../AdminSidebar';
 
@@ -16,6 +16,61 @@ export default function CollectionsView({
   onAddCollection,
   onNavigate,
 }: CollectionsViewProps) {
+  const [activeTab, setActiveTab] = useState<'collections' | 'daily-targets'>('collections');
+  const [dailyTasks, setDailyTasks] = useState<any[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState(false);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [assignForm, setAssignForm] = useState({
+    agentId: 'KNM00006282',
+    agentName: 'Keshab Ch Mahato',
+    customerId: 'CUS001',
+    customerName: 'Anita Sharma',
+    customerMobile: '9876543210',
+    collectionType: 'DAILY_LOAN',
+    targetAmount: 1500,
+    notes: 'Daily loan installment recovery',
+  });
+
+  const fetchDailyTasks = async () => {
+    setLoadingTasks(true);
+    try {
+      const res = await fetch('/api/daily-collections');
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setDailyTasks(json.data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch daily tasks:', err);
+    } finally {
+      setLoadingTasks(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDailyTasks();
+  }, []);
+
+  const handleAssignDailyTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/daily-collections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...assignForm,
+          targetAmount: Number(assignForm.targetAmount),
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setIsAssignModalOpen(false);
+        fetchDailyTasks();
+      }
+    } catch (err) {
+      console.error('Error assigning daily target:', err);
+    }
+  };
+
   const [dateFilter, setDateFilter] = useState<'Today' | 'All'>('Today');
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -79,6 +134,14 @@ export default function CollectionsView({
           </button>
 
           <button
+            onClick={() => setIsAssignModalOpen(true)}
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-500/20 transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <CalendarCheck className="w-4 h-4" />
+            <span>Assign Daily Target</span>
+          </button>
+
+          <button
             onClick={() => setIsModalOpen(true)}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-500/20 transition flex items-center gap-1.5 cursor-pointer"
           >
@@ -88,6 +151,97 @@ export default function CollectionsView({
         </div>
       </div>
 
+      {/* Tab Switcher */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => setActiveTab('collections')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            activeTab === 'collections'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          Collected Receipts ({collections.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('daily-targets')}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            activeTab === 'daily-targets'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          Admin Assigned Daily Targets ({dailyTasks.length})
+        </button>
+      </div>
+
+      {activeTab === 'daily-targets' ? (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-700 uppercase font-semibold text-[11px] tracking-wider">
+                <tr>
+                  <th className="py-3.5 px-4">Task ID</th>
+                  <th className="py-3.5 px-4">Agent</th>
+                  <th className="py-3.5 px-4">Customer</th>
+                  <th className="py-3.5 px-4">Type</th>
+                  <th className="py-3.5 px-4">Target (₹)</th>
+                  <th className="py-3.5 px-4">Collected (₹)</th>
+                  <th className="py-3.5 px-4">Due Date</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {loadingTasks ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                      Loading daily collection assignments...
+                    </td>
+                  </tr>
+                ) : dailyTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                      No daily collection targets assigned yet. Click &quot;Assign Daily Target&quot; to add one.
+                    </td>
+                  </tr>
+                ) : (
+                  dailyTasks.map((task) => (
+                    <tr key={task.taskId || task._id} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3.5 px-4 font-bold text-blue-600">{task.taskId}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800">
+                        {task.agentName || task.agentId}
+                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-900">{task.customerName}</td>
+                      <td className="py-3.5 px-4">{task.collectionType}</td>
+                      <td className="py-3.5 px-4 font-bold text-slate-900">
+                        ₹ {Number(task.targetAmount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-4 font-bold text-emerald-600">
+                        ₹ {Number(task.collectedAmount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500">{task.dueDate}</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                            task.status === 'Collected'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : task.status === 'Partial'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-slate-100 text-slate-700 border border-slate-200'
+                          }`}
+                        >
+                          {task.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Filter & Search Bar (Matching Screen 11: Today dropdown + search) */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full max-w-sm">
@@ -179,6 +333,132 @@ export default function CollectionsView({
           </div>
         </div>
       </div>
+        </>
+      )}
+
+      {/* Assign Daily Collection Target Modal */}
+      {isAssignModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-xl max-w-md w-full p-6 animate-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <CalendarCheck className="w-4 h-4 text-emerald-600" />
+                <span>Assign Daily Collection to Agent</span>
+              </h3>
+              <button
+                onClick={() => setIsAssignModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssignDailyTask} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Agent ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={assignForm.agentId}
+                    onChange={(e) => setAssignForm({ ...assignForm, agentId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Agent Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={assignForm.agentName}
+                    onChange={(e) => setAssignForm({ ...assignForm, agentName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={assignForm.customerName}
+                    onChange={(e) => setAssignForm({ ...assignForm, customerName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Customer ID</label>
+                  <input
+                    type="text"
+                    required
+                    value={assignForm.customerId}
+                    onChange={(e) => setAssignForm({ ...assignForm, customerId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Collection Type</label>
+                  <select
+                    value={assignForm.collectionType}
+                    onChange={(e) => setAssignForm({ ...assignForm, collectionType: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    <option value="DAILY_LOAN">Daily Loan</option>
+                    <option value="RD">RD</option>
+                    <option value="EMI">EMI</option>
+                    <option value="FD">FD</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Target Amount (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    min={50}
+                    value={assignForm.targetAmount}
+                    onChange={(e) =>
+                      setAssignForm({ ...assignForm, targetAmount: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Admin Notes</label>
+                <input
+                  type="text"
+                  value={assignForm.notes}
+                  onChange={(e) => setAssignForm({ ...assignForm, notes: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAssignModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 font-semibold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm"
+                >
+                  Assign Target
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Add Collection Modal */}
       {isModalOpen && (

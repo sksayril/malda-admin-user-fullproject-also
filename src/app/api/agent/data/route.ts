@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Agent, Customer, Collection, MlmCommissionLog, PaymentTransactionModel, LoanApplicationModel } from '@/models';
+import { Agent, Customer, Collection, DailyCollectionTask, MlmCommissionLog, PaymentTransactionModel, LoanApplicationModel } from '@/models';
 import { getAgentDownlineTree } from '@/lib/mlmService';
 
 export async function GET(req: Request) {
@@ -22,6 +22,15 @@ export async function GET(req: Request) {
     let mlmCommissionLogs: any[] = [];
     let transactions: any[] = [];
     let dailyLoans: any[] = [];
+    let dailyCollectionTasks: any[] = [];
+    let dailyCollectionSummary = {
+      totalTasks: 0,
+      completedTasks: 0,
+      pendingTasks: 0,
+      totalTarget: 0,
+      totalCollected: 0,
+      remainingAmount: 0,
+    };
     let dailySummary = {
       totalActiveDailyLoans: 0,
       todayExpectedCollection: 0,
@@ -145,6 +154,24 @@ export async function GET(req: Request) {
           totalCarryForwardDue: carryTotal,
           collectedToday,
         };
+
+        // Fetch Admin-assigned Daily Collection Tasks for this agent
+        dailyCollectionTasks = await DailyCollectionTask.find({
+          agentId: agent.agentId,
+        })
+          .sort({ createdAt: -1 })
+          .lean();
+
+        const totalTarget = dailyCollectionTasks.reduce((sum, t) => sum + (Number(t.targetAmount) || 0), 0);
+        const totalTaskCollected = dailyCollectionTasks.reduce((sum, t) => sum + (Number(t.collectedAmount) || 0), 0);
+        dailyCollectionSummary = {
+          totalTasks: dailyCollectionTasks.length,
+          completedTasks: dailyCollectionTasks.filter((t) => t.status === 'Collected').length,
+          pendingTasks: dailyCollectionTasks.filter((t) => t.status !== 'Collected').length,
+          totalTarget,
+          totalCollected: totalTaskCollected,
+          remainingAmount: Math.max(0, totalTarget - totalTaskCollected),
+        };
       }
     }
 
@@ -176,6 +203,8 @@ export async function GET(req: Request) {
         transactions,
         dailyLoans,
         dailySummary,
+        dailyCollectionTasks,
+        dailyCollectionSummary,
         commissionBreakdown,
       },
     });

@@ -375,6 +375,39 @@ const PaymentTransactionSchema = new Schema(
   { timestamps: true }
 );
 
+// Daily Collection Assignment Schema (Admin assigns daily collection targets to Agents)
+const DailyCollectionTaskSchema = new Schema(
+  {
+    taskId: { type: String, required: true, unique: true },
+    agentId: { type: String, required: true, index: true },
+    agentName: { type: String, default: '' },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    customerMobile: { type: String, default: '' },
+    accountNumber: { type: String, default: '' },
+    loanId: { type: String, default: '' },
+    collectionType: {
+      type: String,
+      enum: ['DAILY_LOAN', 'RD', 'EMI', 'FD', 'OTHER'],
+      default: 'DAILY_LOAN',
+    },
+    targetAmount: { type: Number, required: true },
+    collectedAmount: { type: Number, default: 0 },
+    dueDate: { type: String, required: true, index: true },
+    status: {
+      type: String,
+      enum: ['Pending', 'Partial', 'Collected', 'Missed'],
+      default: 'Pending',
+    },
+    notes: { type: String, default: '' },
+    assignedBy: { type: String, default: 'Admin' },
+    collectedAt: { type: String, default: '' },
+    receiptNo: { type: String, default: '' },
+    tenantId: { type: String, default: 'TNT001', index: true },
+  },
+  { timestamps: true }
+);
+
 // Export Mongoose Models (re-use if already compiled in Next.js hot reload)
 export const User = models.User || model('User', UserSchema);
 export const Society = models.Society || model('Society', SocietySchema);
@@ -392,5 +425,7 @@ export const MlmLevelConfig = models.MlmLevelConfig || model('MlmLevelConfig', M
 export const MlmCommissionLog = models.MlmCommissionLog || model('MlmCommissionLog', MlmCommissionLogSchema);
 export const PaymentTransactionModel =
   models.PaymentTransaction || model('PaymentTransaction', PaymentTransactionSchema);
+export const DailyCollectionTask =
+  models.DailyCollectionTask || model('DailyCollectionTask', DailyCollectionTaskSchema);
 
 
