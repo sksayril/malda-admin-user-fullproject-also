@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { LoanApplicationModel, Customer, Agent } from '@/models';
+import { LoanApplicationModel, Customer, Agent, DrdSetting } from '@/models';
 import { calculateEmi } from '@/lib/financials';
 
 export async function GET(req: Request) {
@@ -141,7 +141,13 @@ export async function POST(req: Request) {
       step = 'Disbursement',
     } = body;
 
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, message: 'Database connection unavailable' },
+        { status: 503 }
+      );
+    }
 
     const isDaily = isDailyLoan || loanType === 'Daily Loan';
     const numAmount = Number(amount);
@@ -209,7 +215,7 @@ export async function POST(req: Request) {
       tenureMonths: isDaily ? Math.ceil(effectiveDaysTotal / 30) : Number(tenureMonths) || 12,
       monthlyEmi,
       appliedDate: body.appliedDate || todayStr,
-      disbursedDate: todayStr,
+      disbursedDate: status === 'Approved' || status === 'Disbursed' ? todayStr : '',
       status,
       step,
       paidEmis: 0,
@@ -227,15 +233,185 @@ export async function POST(req: Request) {
 
     const created = await LoanApplicationModel.create(newLoanData);
 
+    // If immediately approved/disbursed as a Daily Loan, sync DrdSetting
+    if (isDaily && (status === 'Approved' || status === 'Disbursed')) {
+      const existingDrd = await DrdSetting.findOne({ loanId });
+      if (!existingDrd) {
+        await DrdSetting.create({
+          drdId: `DRD-${Date.now().toString().slice(-5)}-${Math.floor(10 + Math.random() * 90)}`,
+          customerId: newLoanData.customerId,
+          customerName: newLoanData.customerName,
+          agentId: resolvedAgentId || 'KNM00006282',
+          agentName: resolvedAgentName || 'Assigned Collector',
+          loanId,
+          planType: 'DAILY_LOAN',
+          loanAmount: numAmount,
+          interestRate: numRate,
+          totalPayable,
+          dailyAmount: dailyInstallment,
+          totalDays: effectiveDaysTotal,
+          daysPaid: 0,
+          totalCollected: 0,
+          remainingAmount: totalPayable,
+          startDate: todayStr,
+          status: 'Active',
+          notes: `Auto-created from Daily Loan ${loanId}`,
+          createdBy: 'Admin',
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: isDaily
-        ? `Daily Loan of ₹${numAmount} successfully issued! Daily installment set to ₹${dailyInstallment}/day.`
-        : 'Loan application created successfully!',
+      message:
+        status === 'Pending'
+          ? `Loan request ${loanId} submitted for Admin approval.`
+          : isDaily
+          ? `Daily Loan of ₹${numAmount} successfully issued! Daily installment set to ₹${dailyInstallment}/day.`
+          : 'Loan application created successfully!',
       data: created,
     });
   } catch (err: any) {
     console.error('Error creating loan:', err);
+    return NextResponse.json({ success: false, message: err.message }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      loanId,
+      status,
+      step,
+      isDailyLoan,
+      daysTotal,
+      interestRate,
+      dailyInstallment,
+      totalPayable,
+      agentId,
+      agentName,
+    } = body;
+
+    if (!loanId) {
+      return NextResponse.json({ success: false, message: 'loanId is required' }, { status: 400 });
+    }
+
+    const conn = await connectToDatabase();
+    if (!conn) {
+      return NextResponse.json(
+        { success: false, message: 'Database connection unavailable' },
+        { status: 503 }
+      );
+    }
+
+    const loan: any = await LoanApplicationModel.findOne({ loanId });
+    if (!loan) {
+      return NextResponse.json({ success: false, message: 'Loan not found' }, { status: 404 });
+    }
+
+    const todayStr = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    if (isDailyLoan !== undefined) {
+      loan.isDailyLoan = Boolean(isDailyLoan);
+      if (loan.isDailyLoan) {
+        loan.loanType = 'Daily Loan';
+      }
+    }
+
+    const effectiveIsDaily = loan.isDailyLoan || loan.loanType === 'Daily Loan';
+    const principal = Number(loan.amount) || 0;
+    const rate = interestRate !== undefined ? Number(interestRate) : Number(loan.interestRate || 10);
+    const days = daysTotal !== undefined ? Math.max(1, Number(daysTotal)) : Number(loan.daysTotal || 100);
+
+    loan.interestRate = rate;
+
+    if (effectiveIsDaily) {
+      const computedPayable =
+        totalPayable !== undefined && Number(totalPayable) > 0
+          ? Number(totalPayable)
+          : principal + Math.round((principal * rate) / 100);
+      const computedDaily =
+        dailyInstallment !== undefined && Number(dailyInstallment) > 0
+          ? Number(dailyInstallment)
+          : Math.max(1, Math.round(computedPayable / days));
+
+      loan.daysTotal = days;
+      loan.dailyTenureDays = days;
+      loan.totalPayable = computedPayable;
+      loan.dailyInstallment = computedDaily;
+      loan.monthlyEmi = computedDaily * 30;
+      loan.tenureMonths = Math.ceil(days / 30);
+    }
+
+    if (agentId !== undefined) {
+      loan.agentId = agentId;
+      if (agentName) {
+        loan.agentName = agentName;
+      } else if (agentId) {
+        const agentDoc: any = await Agent.findOne({ agentId }).lean();
+        if (agentDoc) loan.agentName = agentDoc.name;
+      }
+    }
+
+    if (status) loan.status = status;
+    if (step) loan.step = step;
+    if ((status === 'Approved' || status === 'Disbursed') && !loan.disbursedDate) {
+      loan.disbursedDate = todayStr;
+    }
+
+    await loan.save();
+
+    // Sync DrdSetting when approved/disbursed as Daily Loan
+    if (effectiveIsDaily && (loan.status === 'Approved' || loan.status === 'Disbursed')) {
+      const existingDrd: any = await DrdSetting.findOne({ loanId: loan.loanId });
+      if (existingDrd) {
+        existingDrd.loanAmount = principal;
+        existingDrd.interestRate = rate;
+        existingDrd.totalPayable = loan.totalPayable;
+        existingDrd.dailyAmount = loan.dailyInstallment;
+        existingDrd.totalDays = loan.daysTotal;
+        existingDrd.remainingAmount = Math.max(0, loan.totalPayable - (existingDrd.totalCollected || 0));
+        if (loan.agentId) existingDrd.agentId = loan.agentId;
+        if (loan.agentName) existingDrd.agentName = loan.agentName;
+        existingDrd.status = 'Active';
+        await existingDrd.save();
+      } else {
+        await DrdSetting.create({
+          drdId: `DRD-${Date.now().toString().slice(-5)}-${Math.floor(10 + Math.random() * 90)}`,
+          customerId: loan.customerId,
+          customerName: loan.customerName,
+          agentId: loan.agentId || 'KNM00006282',
+          agentName: loan.agentName || 'Assigned Collector',
+          loanId: loan.loanId,
+          planType: 'DAILY_LOAN',
+          loanAmount: principal,
+          interestRate: rate,
+          totalPayable: loan.totalPayable,
+          dailyAmount: loan.dailyInstallment,
+          totalDays: loan.daysTotal,
+          daysPaid: loan.daysPaid || 0,
+          totalCollected: loan.totalCollected || 0,
+          remainingAmount: Math.max(0, loan.totalPayable - (loan.totalCollected || 0)),
+          startDate: todayStr,
+          status: 'Active',
+          notes: `Approved Daily Loan ${loan.loanId} (${rate}% interest, ${loan.daysTotal} days)`,
+          createdBy: 'Admin',
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Loan ${loan.loanId} updated (${loan.status})`,
+      data: loan,
+    });
+  } catch (err: any) {
+    console.error('Error updating loan:', err);
     return NextResponse.json({ success: false, message: err.message }, { status: 400 });
   }
 }

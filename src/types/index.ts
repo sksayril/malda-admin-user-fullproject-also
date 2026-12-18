@@ -44,7 +44,13 @@ export interface Branch {
   manager: string;
   location: string;
   agentsCount: number;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   customersCount?: number;
   loanPortfolio?: string;
 }
@@ -57,7 +63,13 @@ export interface Agent {
   email?: string;
   password?: string;
   branch: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   referralCode?: string;
   sponsorAgentId?: string;
   sponsorReferralCode?: string;
@@ -67,6 +79,8 @@ export interface Agent {
   totalTeamCount?: number;
   mlmCommissionEarned?: number;
   walletBalance?: number;
+  bonusWalletBalance?: number;
+  totalMonthlyBonusEarned?: number;
   totalCommission?: string | number;
   totalDirectCustomers?: number;
   online?: boolean;
@@ -100,7 +114,13 @@ export interface Customer {
   savingsBalance?: number;
   dob?: string;
   type: 'Loan' | 'FD' | 'RD' | 'MIS';
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   kycStatus: 'Verified' | 'Pending' | 'Rejected' | 'Under Review';
   photo?: string;
   accountsCount: number;
@@ -120,7 +140,7 @@ export interface LoanApplication {
   agentId?: string;
   agentName?: string;
   agentReferralCode?: string;
-  loanType: 'Personal Loan' | 'Business Loan' | 'Emergency Loan' | 'Small Loan' | 'Daily Loan';
+  loanType: 'Personal Loan' | 'Business Loan' | 'Emergency Loan' | 'Small Loan' | 'Daily Loan' | 'Direct Loan';
   amount: number;
   tenureMonths: number;
   interestRate: number;
@@ -170,9 +190,9 @@ export interface CollectionRecord {
   agentName: string;
   agentId?: string;
   loanId?: string;
-  type: 'EMI' | 'RD' | 'Loan' | 'MIS' | 'FD' | 'DAILY_LOAN' | 'DRD';
+  type: 'EMI' | 'RD' | 'Loan' | 'MIS' | 'FD' | 'DAILY_LOAN' | 'DRD' | 'FDRD';
   amount: number;
-  mode: 'UPI' | 'Cash' | 'Bank' | 'Wallet';
+  mode: 'UPI' | 'Cash' | 'Bank' | 'Wallet' | 'Online' | 'Razorpay';
   daysPaidCount?: number;
   carryForwardSettled?: number;
   date: string;
@@ -187,7 +207,13 @@ export interface MlmLevelConfig {
   fixedBonus: number;
   minDirectReferrals: number;
   minBusinessVolume: number;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   description?: string;
   membersCount?: number;
   totalCommissionPaid?: number;
@@ -228,7 +254,13 @@ export interface WhiteLabelPartner {
   partnerId: string;
   companyName: string;
   domain: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   plan: 'Basic' | 'Professional' | 'Enterprise';
   branchesCount: number;
 }
@@ -239,7 +271,13 @@ export interface SystemUser {
   role: UserRole;
   email: string;
   mobile: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Blocked';
+  warningCount?: number;
+  warningMessages?: Array<{ message: string; date: string; issuedBy?: string }>;
+  lastWarningDate?: string;
+  isBlocked?: boolean;
+  blockedReason?: string;
+  blockedAt?: string;
   lastLogin: string;
 }
 

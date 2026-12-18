@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   FileText,
   Search,
@@ -31,92 +31,66 @@ export default function AgentQueryReportsView({ agent }: AgentQueryReportsViewPr
   >('businessReport');
 
   // Daily RD & RD State
-  const [selectedPolicyNo, setSelectedPolicyNo] = useState('DD00045883');
+  const [selectedPolicyNo, setSelectedPolicyNo] = useState('');
   const [showDailyStatement, setShowDailyStatement] = useState(false);
 
   // SB State
-  const [sbSearchTerm, setSbSearchTerm] = useState('keshab');
-  const [selectedSbAccount, setSelectedSbAccount] = useState('KISALY511421473');
+  const [sbSearchTerm, setSbSearchTerm] = useState('');
+  const [selectedSbAccount, setSelectedSbAccount] = useState('');
   const [showSbStatement, setShowSbStatement] = useState(false);
 
   // Loan State
-  const [selectedLoanId, setSelectedLoanId] = useState('L011822');
+  const [selectedLoanId, setSelectedLoanId] = useState('');
   const [showLoanStatement, setShowLoanStatement] = useState(false);
 
-  // Business Report State (From Video!)
+  // Business Report State (Live from MongoDB)
   const [bizType, setBizType] = useState<'SELF' | 'TEAM'>('TEAM');
   const [collectionType, setCollectionType] = useState<'ALL' | 'RD' | 'DRD' | 'SAVINGS' | 'LOAN'>('ALL');
   const [fromDate, setFromDate] = useState('2026-09-01');
   const [toDate, setToDate] = useState('2026-09-30');
   const [isSearchingBiz, setIsSearchingBiz] = useState(false);
+  const [masterBizData, setMasterBizData] = useState<any[]>([]);
   const [bizSearchResults, setBizSearchResults] = useState<any[]>([]);
 
-  // Sample Policies
-  const sampleDailyPolicies = [
-    { code: 'DD00045883', name: 'ANUP SAHA' },
-    { code: 'DD00047994', name: 'UTPAL MANDAL' },
-    { code: 'DD00102841', name: 'KESHAB CH MAHATO' },
-    { code: 'DD00103540', name: 'KESHAB CH MAHATO' },
-    { code: 'DD00117540', name: 'RINA MANDAL SARKAR' },
-    { code: 'RD00037560', name: 'KESHAB CH MAHATO' },
-    { code: 'RD00050268', name: 'KESHAB CH MAHATO' },
-  ];
+  const sampleDailyPolicies: Array<{ code: string; name: string }> = [];
+  const sampleSbAccounts: Array<{ code: string; name: string; balance: number }> = [];
+  const sampleLoans: Array<{ code: string; customer: string; amount: number; emi: number; tenure: number; paidEmis: number; balance: number }> = [];
 
-  const sampleSbAccounts = [
-    { code: 'KISALY511421473', name: 'KESHAB MANDAL', balance: 18875.59 },
-    { code: 'KISALY511421325', name: 'KESHAB CH MAHATO', balance: 25200.0 },
-    { code: 'KISALY511423496', name: 'RINA MANDAL SARKAR', balance: 14778.5 },
-  ];
-
-  const sampleLoans = [
-    { code: 'L011822', customer: 'SWAPAN BALA', amount: 50000, emi: 2857, tenure: 24, paidEmis: 8, balance: 34200 },
-    { code: 'L012595', customer: 'KESHAR DAS', amount: 75000, emi: 4300, tenure: 24, paidEmis: 6, balance: 54100 },
-    { code: 'L011908', customer: 'MAHESHWAR MAHATO', amount: 30000, emi: 1892, tenure: 18, paidEmis: 12, balance: 9400 },
-  ];
-
-  // Comprehensive Dataset for Business Report (matches video live stream)
-  const masterBizData = [
-    { id: 'DD000059750', type: 'Policy Renewal', planCode: 'DRD', amount: 3000, date: '20260905', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000059750', type: 'Policy Renewal', planCode: 'DRD', amount: 5000, date: '20260907', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 2000, date: '20260907', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 4300, date: '20260909', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD0000591614', type: 'Policy Renewal', planCode: 'DRD', amount: 18400, date: '20260907', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD0000591614', type: 'Policy Renewal', planCode: 'DRD', amount: 7000, date: '20260907', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 1000, date: '20260909', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 2000, date: '20260909', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 23000, date: '20260914', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000059750', type: 'Policy Renewal', planCode: 'DRD', amount: 16500, date: '20260915', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'DD000060582', type: 'Policy Renewal', planCode: 'DRD', amount: 18900, date: '20260918', colCode: 'HOK0000002', bizType: 'TEAM', cat: 'DRD' },
-    { id: 'RD000055331', type: 'Policy Renewal', planCode: 'RD', amount: 10000, date: '20260920', colCode: 'KNM00000017', bizType: 'TEAM', cat: 'RD' },
-    { id: 'RD000055331', type: 'Policy Renewal', planCode: 'RD', amount: 90000, date: '20260929', colCode: 'KNM00000017', bizType: 'TEAM', cat: 'RD' },
-    { id: 'RD000007883', type: 'Policy Renewal', planCode: 'RD', amount: 50000, date: '20260920', colCode: 'KNM00000017', bizType: 'TEAM', cat: 'RD' },
-    { id: 'RD000007883', type: 'Policy Renewal', planCode: 'RD', amount: 20000, date: '20260929', colCode: 'KNM00000017', bizType: 'TEAM', cat: 'RD' },
-    { id: 'RD000007883', type: 'Policy Renewal', planCode: 'RD', amount: 900, date: '20260930', colCode: 'KNM00000017', bizType: 'TEAM', cat: 'RD' },
-    { id: 'KISALY511421473', type: 'Savings Transaction', planCode: 'SD04', amount: 18875.59, date: '20260918', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'SAVINGS' },
-    { id: 'KISALY511421473', type: 'Savings Transaction', planCode: 'SD04', amount: 20000, date: '20260918', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'SAVINGS' },
-    { id: 'KISALY511421473', type: 'Savings Transaction', planCode: 'SD04', amount: -21906.75, date: '20260918', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'SAVINGS' },
-    { id: 'KISALY511423496', type: 'Savings Transaction', planCode: 'SD04', amount: 8100, date: '20260915', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'SAVINGS' },
-    { id: 'L012595', type: 'Loan Repayment', planCode: 'KINL013', amount: 1891, date: '20260905', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'LOAN' },
-    { id: 'L011908', type: 'Loan Repayment', planCode: 'KINL015', amount: 3782, date: '20260905', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'LOAN' },
-    { id: 'L013097', type: 'Loan Repayment', planCode: 'KINL013', amount: 5701, date: '20260905', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'LOAN' },
-    { id: 'L011822', type: 'Loan Repayment', planCode: 'KINL018', amount: 12295, date: '20260907', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'LOAN' },
-    { id: 'L009820', type: 'Loan Repayment', planCode: 'KINL013', amount: 15128, date: '20260928', colCode: 'KNM00006282', bizType: 'TEAM', cat: 'LOAN' },
-  ];
+  useEffect(() => {
+    if (!agent?.agentId) return;
+    fetch(`/api/collections?agentId=${encodeURIComponent(agent.agentId)}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          const mapped = res.data.map((col: any) => ({
+            id: col.receiptNo || col.loanId || col._id,
+            type: col.type || 'Collection',
+            planCode: col.type || 'DRD',
+            amount: Number(col.amount) || 0,
+            date: col.date || '',
+            colCode: col.agentId || agent.agentId,
+            bizType: 'SELF',
+            cat: col.type === 'EMI' || col.type === 'DAILY_LOAN' ? 'LOAN' : col.type === 'RD' ? 'RD' : 'DRD',
+          }));
+          setMasterBizData(mapped);
+          setBizSearchResults(mapped);
+        }
+      })
+      .catch((err) => console.warn('Business report fetch error:', err));
+  }, [agent?.agentId]);
 
   const handleSearchBusinessReport = () => {
     setIsSearchingBiz(true);
-    setTimeout(() => {
-      const filtered = masterBizData.filter((item) => {
-        if (collectionType !== 'ALL' && item.cat !== collectionType) return false;
-        return true;
-      });
-      setBizSearchResults(filtered);
-      setIsSearchingBiz(false);
-    }, 400);
+    const filtered = masterBizData.filter((item) => {
+      if (collectionType !== 'ALL' && item.cat !== collectionType) return false;
+      return true;
+    });
+    setBizSearchResults(filtered);
+    setIsSearchingBiz(false);
   };
 
-  const totalCollectionSum = (bizSearchResults.length > 0 ? bizSearchResults : masterBizData).reduce(
-    (acc, curr) => acc + curr.amount,
+  const totalCollectionSum = bizSearchResults.reduce(
+    (acc, curr) => acc + (Number(curr.amount) || 0),
     0
   );
 
@@ -283,22 +257,30 @@ export default function AgentQueryReportsView({ agent }: AgentQueryReportsViewPr
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {(bizSearchResults.length > 0 ? bizSearchResults : masterBizData).map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{row.id}</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
-                        {row.type}
-                      </span>
+                {bizSearchResults.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                      No collection records found for {agent.agentId}.
                     </td>
-                    <td className="py-3 px-4 font-bold text-indigo-700">{row.planCode}</td>
-                    <td className="py-3 px-4 text-right font-extrabold text-slate-900">
-                      ₹ {row.amount.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{row.date}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600 font-semibold">{row.colCode}</td>
                   </tr>
-                ))}
+                ) : (
+                  bizSearchResults.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900">{row.id}</td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                          {row.type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-bold text-indigo-700">{row.planCode}</td>
+                      <td className="py-3 px-4 text-right font-extrabold text-slate-900">
+                        ₹ {row.amount.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{row.date}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600 font-semibold">{row.colCode}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

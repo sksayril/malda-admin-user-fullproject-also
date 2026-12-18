@@ -2,19 +2,94 @@
 
 import React, { useState } from 'react';
 import { Plus, Search, CreditCard, CheckCircle2, Clock, XCircle, ArrowRight, X } from 'lucide-react';
-import { LoanApplication, LoanStatus } from '@/types';
+import { LoanApplication, LoanStatus, Agent } from '@/types';
 import { calculateEmi } from '@/lib/financials';
 
 interface LoansViewProps {
   loans: LoanApplication[];
+  agents?: Agent[];
   onSelectLoan: (loan: LoanApplication) => void;
   onAddLoan: (loan: LoanApplication) => void;
+  onRefreshLoans?: () => void;
 }
 
-export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewProps) {
+export default function LoansView({ loans, agents = [], onSelectLoan, onAddLoan, onRefreshLoans }: LoansViewProps) {
   const [activeTab, setActiveTab] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Admin Review & Daily Loan Approval Modal State
+  const [reviewLoan, setReviewLoan] = useState<LoanApplication | null>(null);
+  const [reviewForm, setReviewForm] = useState({
+    isDailyLoan: true,
+    daysTotal: 100,
+    interestRate: 10,
+    dailyInstallment: 0,
+    agentId: '',
+    agentName: '',
+  });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+
+  const openReviewModal = (loan: LoanApplication) => {
+    const principal = Number(loan.amount) || 0;
+    const rate = Number(loan.interestRate || 10);
+    const days = Number(loan.daysTotal || 100);
+    const payable = principal + Math.round((principal * rate) / 100);
+    const daily = loan.dailyInstallment || Math.max(1, Math.round(payable / days));
+
+    setReviewLoan(loan);
+    setReviewForm({
+      isDailyLoan: true,
+      daysTotal: days,
+      interestRate: rate,
+      dailyInstallment: daily,
+      agentId: loan.agentId || agents[0]?.agentId || '',
+      agentName: loan.agentName || agents[0]?.name || '',
+    });
+  };
+
+  const handleReviewDecision = async (decision: 'Approved' | 'Rejected') => {
+    if (!reviewLoan) return;
+    setReviewSubmitting(true);
+    try {
+      const principal = Number(reviewLoan.amount) || 0;
+      const totalPayable =
+        principal + Math.round((principal * Number(reviewForm.interestRate)) / 100);
+
+      const res = await fetch('/api/loans', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loanId: reviewLoan.loanId,
+          status: decision,
+          step: decision === 'Approved' ? 'Approval' : 'Verification',
+          isDailyLoan: decision === 'Approved' ? reviewForm.isDailyLoan : reviewLoan.isDailyLoan,
+          daysTotal: Number(reviewForm.daysTotal),
+          interestRate: Number(reviewForm.interestRate),
+          dailyInstallment: Number(reviewForm.dailyInstallment),
+          totalPayable,
+          agentId: reviewForm.agentId,
+          agentName: reviewForm.agentName,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setReviewMessage(
+          decision === 'Approved'
+            ? `✓ ${reviewLoan.loanId} approved as Daily Loan (₹${reviewForm.dailyInstallment}/day for ${reviewForm.daysTotal} days) & synced to DRD!`
+            : `Loan ${reviewLoan.loanId} rejected.`
+        );
+        setReviewLoan(null);
+        if (onRefreshLoans) onRefreshLoans();
+        setTimeout(() => setReviewMessage(null), 5000);
+      }
+    } catch (err) {
+      console.error('Review decision error:', err);
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   // New loan form state
   const [formData, setFormData] = useState({
@@ -26,7 +101,7 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
     interestRate: 12,
   });
 
-  const tabs = ['All', 'Daily Loans', 'Pending', 'Approved', 'Disbursed', 'Rejected'];
+  const tabs = ['All', 'Daily Loans', 'Direct Loans', 'Pending', 'Approved', 'Disbursed', 'Rejected'];
 
   const filtered = loans.filter((loan) => {
     const matchesTab =
@@ -34,6 +109,8 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
         ? true
         : activeTab === 'Daily Loans'
         ? loan.isDailyLoan || loan.loanType === 'Daily Loan'
+        : activeTab === 'Direct Loans'
+        ? loan.loanType === 'Direct Loan' || (!loan.isDailyLoan && loan.loanType !== 'Daily Loan')
         : loan.status === activeTab;
     const matchesSearch =
       loan.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -100,6 +177,13 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
           <span>New Loan Application</span>
         </button>
       </div>
+
+      {reviewMessage && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{reviewMessage}</span>
+        </div>
+      )}
 
       {/* Tabs Bar (Matching Screen 8) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -195,13 +279,23 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
                   </td>
                   <td className="py-3.5 px-4 text-slate-500">{loan.appliedDate}</td>
                   <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={() => onSelectLoan(loan)}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 rounded-lg flex items-center gap-1 transition cursor-pointer ml-auto"
-                    >
-                      <span>Details</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      {loan.status === 'Pending' && (
+                        <button
+                          onClick={() => openReviewModal(loan)}
+                          className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer"
+                        >
+                          Approve / Daily
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onSelectLoan(loan)}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <span>Details</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -255,11 +349,34 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
                   onChange={(e) => setFormData({ ...formData, loanType: e.target.value as any })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500/20"
                 >
+                  <option value="Direct Loan">Direct Loan (3 / 5 Years)</option>
+                  <option value="Daily Loan">DRD Daily Loan (Up to 200 Days)</option>
                   <option value="Personal Loan">Personal Loan</option>
                   <option value="Emergency Loan">Emergency Loan</option>
                   <option value="Business Loan">Business Loan</option>
                   <option value="Small Loan">Small Loan</option>
                 </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, loanType: 'Direct Loan' as any, tenureMonths: 36 })}
+                  className={`flex-1 py-1.5 rounded-xl font-bold border text-[11px] cursor-pointer ${
+                    formData.tenureMonths === 36 ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  3 Years (36 Mo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, loanType: 'Direct Loan' as any, tenureMonths: 60 })}
+                  className={`flex-1 py-1.5 rounded-xl font-bold border text-[11px] cursor-pointer ${
+                    formData.tenureMonths === 60 ? 'bg-blue-600 text-white border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  5 Years (60 Mo)
+                </button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -324,6 +441,196 @@ export default function LoansView({ loans, onSelectLoan, onAddLoan }: LoansViewP
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Review & Daily Loan Approval Modal */}
+      {reviewLoan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 animate-in zoom-in-95 border border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">
+                  Review &amp; Approve Daily Loan ({reviewLoan.loanId})
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Verify customer&apos;s Agent under Admin and set Days &amp; Interest Rate
+                </p>
+              </div>
+              <button
+                onClick={() => setReviewLoan(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              {/* Customer & Loan Info */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div>
+                  <span className="font-extrabold text-slate-900 block text-sm">
+                    {reviewLoan.customerName}
+                  </span>
+                  <span className="font-mono text-[11px] text-blue-600 font-semibold">
+                    {reviewLoan.customerId} • {reviewLoan.loanType}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-slate-500 block">Requested Loan</span>
+                  <strong className="text-base font-extrabold text-slate-900">
+                    ₹ {Number(reviewLoan.amount).toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Agent Verification under Admin */}
+              <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-indigo-900">Customer&apos;s Assigned Agent</span>
+                  {agents.some((a) => a.agentId === reviewForm.agentId) ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                      ✓ Verified Agent under Admin
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
+                      Select Agent Below
+                    </span>
+                  )}
+                </div>
+                <select
+                  value={reviewForm.agentId}
+                  onChange={(e) => {
+                    const ag = agents.find((a) => a.agentId === e.target.value);
+                    setReviewForm((prev) => ({
+                      ...prev,
+                      agentId: e.target.value,
+                      agentName: ag?.name || prev.agentName,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl font-semibold text-slate-800"
+                >
+                  <option value="">-- Select Agent under Admin --</option>
+                  {agents.map((a) => (
+                    <option key={a.agentId} value={a.agentId}>
+                      {a.agentId} — {a.name} ({a.branch || 'HQ'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Convert to Daily Loan Toggle */}
+              <label className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
+                <div>
+                  <span className="font-bold text-amber-900 block">
+                    Approve as Daily Loan (DRD Daily Collection)
+                  </span>
+                  <span className="text-[10px] text-amber-700">
+                    Automatically syncs to DRD Settings, Agent Collection &amp; Customer Portal
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={reviewForm.isDailyLoan}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, isDailyLoan: e.target.checked }))
+                  }
+                  className="w-4 h-4 accent-emerald-600"
+                />
+              </label>
+
+              {/* Days & Interest Inputs */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Total Days (Max 200)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={reviewForm.daysTotal}
+                    onChange={(e) => {
+                      const days = Math.min(200, Math.max(1, Number(e.target.value)));
+                      const principal = Number(reviewLoan.amount) || 0;
+                      const payable =
+                        principal + Math.round((principal * reviewForm.interestRate) / 100);
+                      setReviewForm((prev) => ({
+                        ...prev,
+                        daysTotal: days,
+                        dailyInstallment: Math.max(1, Math.round(payable / days)),
+                      }));
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Interest (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={reviewForm.interestRate}
+                    onChange={(e) => {
+                      const rate = Number(e.target.value);
+                      const principal = Number(reviewLoan.amount) || 0;
+                      const payable = principal + Math.round((principal * rate) / 100);
+                      setReviewForm((prev) => ({
+                        ...prev,
+                        interestRate: rate,
+                        dailyInstallment: Math.max(1, Math.round(payable / prev.daysTotal)),
+                      }));
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Daily EMI (₹/day)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={reviewForm.dailyInstallment}
+                    onChange={(e) =>
+                      setReviewForm((prev) => ({
+                        ...prev,
+                        dailyInstallment: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-3 py-2 bg-emerald-50 border border-emerald-300 rounded-xl font-extrabold text-emerald-800"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span className="text-slate-600 font-semibold">Total Payable (with Interest):</span>
+                <strong className="text-sm font-extrabold text-slate-900">
+                  ₹{' '}
+                  {(
+                    Number(reviewLoan.amount) +
+                    Math.round((Number(reviewLoan.amount) * Number(reviewForm.interestRate)) / 100)
+                  ).toLocaleString('en-IN')}
+                </strong>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={reviewSubmitting}
+                  onClick={() => handleReviewDecision('Rejected')}
+                  className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 cursor-pointer"
+                >
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  disabled={reviewSubmitting}
+                  onClick={() => handleReviewDecision('Approved')}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  {reviewSubmitting ? 'Approving...' : 'Approve as Daily Loan'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

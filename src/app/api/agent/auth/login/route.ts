@@ -28,6 +28,17 @@ export async function POST(req: Request) {
       }).lean();
 
       if (found) {
+        if (found.status === 'Blocked' || found.isBlocked) {
+          return NextResponse.json(
+            {
+              success: false,
+              message:
+                found.blockedReason ||
+                'Your Agent ID is BLOCKED by Admin. Please contact জনকল্যাণ মাল্টিপারপাস প্রোপার্টি সোসাইটি লিমিটেড Admin.',
+            },
+            { status: 403 }
+          );
+        }
         if (found.password && found.password !== password) {
           return NextResponse.json(
             { success: false, message: 'Invalid agent password' },

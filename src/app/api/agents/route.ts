@@ -56,6 +56,9 @@ export async function POST(req: Request) {
 
     const agentPayload = {
       ...body,
+      walletBalance: body.walletBalance !== undefined ? Number(body.walletBalance) : 0,
+      bonusWalletBalance: 0,
+      totalCommission: body.totalCommission !== undefined ? Number(body.totalCommission) : 0,
       sponsorAgentId: linkedSponsorAgentId,
       sponsorReferralCode: linkedSponsorReferralCode,
       upline: uplineList,

@@ -18,7 +18,42 @@ export async function POST(req: Request) {
     const hashedPassword = crypto.createHash('sha256').update(password).digest('hex');
 
     // Connect to MongoDB
-    await connectToDatabase();
+    const conn = await connectToDatabase();
+
+    if (!conn) {
+      // Fallback for default demo admin accounts when MongoDB is unreachable
+      if (
+        normalizedEmail === 'superadmin@multicredit.com' ||
+        normalizedEmail === 'admin@multicredit.com' ||
+        normalizedEmail.includes('branch1@multicredit.com')
+      ) {
+        const isBranch = normalizedEmail.includes('branch1@multicredit.com');
+        return NextResponse.json({
+          success: true,
+          message: 'Authentication successful (Offline Demo Mode)',
+          data: {
+            user: {
+              id: isBranch ? 'usr_branch_01' : 'usr_superadmin_01',
+              name: isBranch ? 'R. Roy (Branch Manager)' : 'Super Admin',
+              email: normalizedEmail,
+              role: isBranch ? 'Branch Manager' : 'Super Admin',
+              mobile: '+91 98765 43210',
+              tenantId: 'TNT001',
+            },
+            token: `jwt_demo_${Date.now()}`,
+          },
+        });
+      }
+
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Database connection unavailable. Please check your internet/DNS or MongoDB URI.',
+          code: 'DB_UNAVAILABLE',
+        },
+        { status: 503 }
+      );
+    }
 
     // Check if user exists in MongoDB
     let user = await User.findOne({ email: normalizedEmail });

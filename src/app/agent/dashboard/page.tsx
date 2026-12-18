@@ -34,6 +34,8 @@ import {
   Layers,
   GitFork,
   HelpCircle,
+  AlertTriangle,
+  ShieldBan,
 } from 'lucide-react';
 import { Agent, Customer, CollectionRecord, PaymentTransaction } from '@/types';
 import AgentSavingsView from '@/components/agent/views/AgentSavingsView';
@@ -42,6 +44,8 @@ import AgentQueryReportsView from '@/components/agent/views/AgentQueryReportsVie
 import AgentOrcView from '@/components/agent/views/AgentOrcView';
 import AgentProfileChainView from '@/components/agent/views/AgentProfileChainView';
 import AgentPaymentHistoryView from '@/components/agent/views/AgentPaymentHistoryView';
+import AgentDrdCollectionView from '@/components/agent/views/AgentDrdCollectionView';
+import AgentDailySavingsView from '@/components/agent/views/AgentDailySavingsView';
 
 export default function AgentDashboardPage() {
   const router = useRouter();
@@ -50,9 +54,10 @@ export default function AgentDashboardPage() {
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
   const [downlineTree, setDownlineTree] = useState<any>(null);
   const [mlmLogs, setMlmLogs] = useState<any[]>([]);
+  const [bonusInfo, setBonusInfo] = useState<any>(null);
 
-  // 6 Main Core Functional Modules
-  const [mainModule, setMainModule] = useState<'savings' | 'renewal' | 'query' | 'orc' | 'profile' | 'payments'>('savings');
+  // 7 Main Core Functional Modules
+  const [mainModule, setMainModule] = useState<'savings' | 'daily-savings' | 'renewal' | 'drd' | 'query' | 'orc' | 'profile' | 'payments'>('drd');
 
   const [loading, setLoading] = useState(true);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -66,29 +71,7 @@ export default function AgentDashboardPage() {
   useEffect(() => {
     const saved = localStorage.getItem('mc360_agent_session');
     if (!saved) {
-      // Create a fallback default agent session for Malda Collector Keshab Ch Mahato if not present
-      const defaultAgent: Agent = {
-        id: 'AGT-001',
-        agentId: 'KNM00006282',
-        name: 'KESHAB CH MAHATO',
-        mobile: '8759598798',
-        email: 'keshabmahato@gmail.com',
-        branch: 'MALDA HQ',
-        status: 'Active',
-        referralCode: 'AGT-8798',
-        level: 1,
-        directAgentsCount: 18,
-        totalTeamCount: 142,
-        mlmCommissionEarned: 23649.23,
-        walletBalance: 24500,
-        totalCommission: 78500,
-        totalDirectCustomers: 34,
-        target: '₹ 5,00,000',
-        achievementRate: 92,
-      };
-      setAgent(defaultAgent);
-      localStorage.setItem('mc360_agent_session', JSON.stringify(defaultAgent));
-      setLoading(false);
+      router.replace('/agent/login');
       return;
     }
 
@@ -98,7 +81,8 @@ export default function AgentDashboardPage() {
       setAgent(parsedAgent);
 
       // Fetch live agent data & assigned customers
-      fetch(`/api/agent/data?agentId=${parsedAgent.agentId || parsedAgent.mobile}`)
+      const targetId = parsedAgent.agentId || parsedAgent.mobile;
+      fetch(`/api/agent/data?agentId=${targetId}`)
         .then((r) => r.json())
         .then((res) => {
           if (res.success && res.data) {
@@ -111,6 +95,13 @@ export default function AgentDashboardPage() {
         })
         .catch((err) => console.warn('Error loading agent data:', err))
         .finally(() => setLoading(false));
+
+      fetch(`/api/agent-bonus?agentId=${encodeURIComponent(targetId)}`)
+        .then((r) => r.json())
+        .then((res) => {
+          if (res.success && res.data) setBonusInfo(res.data);
+        })
+        .catch((err) => console.warn('Error loading agent bonus:', err));
     } catch (e) {
       console.error(e);
       router.replace('/agent/login');
@@ -172,9 +163,36 @@ export default function AgentDashboardPage() {
     );
   }
 
+  if (agent.status === 'Blocked' || agent.isBlocked) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white p-8 rounded-3xl border border-rose-200 shadow-lg text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <ShieldBan className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-extrabold text-slate-900">Agent ID Blocked</h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {agent.blockedReason ||
+              'Your Agent ID has been blocked after consecutive warnings. Please contact Admin at জনকল্যাণ মাল্টিপারপাস প্রোপার্টি সোসাইটি লিমিটেড to unblock your account.'}
+          </p>
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700">
+            Agent ID: <strong>{agent.agentId}</strong> • Warnings: <strong>{agent.warningCount || 3}/3</strong>
+          </div>
+          <button
+            type="button"
+            onClick={handleConfirmLogout}
+            className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+          >
+            Back to Agent Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const referralCode = agent.referralCode || `AGT-${agent.mobile?.slice(-4) || '8798'}`;
-  const walletBalance = Number(agent.walletBalance) || 24500;
-  const totalCommission = Number(agent.totalCommission) || 78500;
+  const walletBalance = Number(agent.walletBalance) || 0;
+  const totalCommission = Number(agent.totalCommission) || 0;
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-16">
@@ -248,6 +266,34 @@ export default function AgentDashboardPage() {
 
       {/* Main Content Body */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+        {/* Top Admin Warning Banner */}
+        {(agent.warningCount || 0) > 0 && (
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 shadow-xs flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="flex-1 text-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <strong className="text-rose-900 text-sm">
+                  ⚠ Admin Warning ({agent.warningCount}/3) — জনকল্যাণ মাল্টিপারপাস প্রোপার্টি সোসাইটি লিমিটেড
+                </strong>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900">
+                  3rd warning will AUTO-BLOCK your ID
+                </span>
+              </div>
+              <p className="text-rose-800 mt-1 font-medium">
+                {agent.warningMessages?.[0]?.message ||
+                  'Please complete your assigned customer collections immediately.'}
+              </p>
+              {agent.lastWarningDate && (
+                <span className="text-[10px] text-rose-600 block mt-0.5">
+                  Issued on: {agent.lastWarningDate}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Top Highlight Banners (Wallet & Live Stats) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Live Wallet Card */}
@@ -335,8 +381,8 @@ export default function AgentDashboardPage() {
             </div>
 
             <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-              <span>Direct Agents: <strong className="text-indigo-700">{agent.directAgentsCount || 18}</strong></span>
-              <span className="text-purple-700 font-bold">{agent.totalTeamCount || 142} Total Network</span>
+              <span>Direct Agents: <strong className="text-indigo-700">{agent.directAgentsCount || 0}</strong></span>
+              <span className="text-purple-700 font-bold">{agent.totalTeamCount || 0} Total Network</span>
             </div>
           </div>
 
@@ -348,19 +394,85 @@ export default function AgentDashboardPage() {
                 <h4 className="text-base font-extrabold">Field Collection & Growth</h4>
               </div>
               <p className="text-xs text-indigo-100 leading-relaxed">
-                Collection target achieved: <strong className="text-amber-300">{agent.achievementRate || 92}%</strong>. Collect Daily/Monthly deposits, loans, and earn instant commissions.
+                Collection target achieved: <strong className="text-amber-300">{agent.achievementRate || 0}%</strong>. Collect Daily/Monthly deposits, loans, and earn instant commissions.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-white/15 text-xs">
               <div className="p-2 rounded-xl bg-white/10">
                 <span className="text-[10px] text-indigo-200 block">Total Collections</span>
-                <span className="font-extrabold text-white text-sm">₹ 57.75 Lakh</span>
+                <span className="font-extrabold text-white text-sm">
+                  ₹ {collections.reduce((s, c) => s + (Number(c.amount) || 0), 0).toLocaleString('en-IN')}
+                </span>
               </div>
               <div className="p-2 rounded-xl bg-white/10">
                 <span className="text-[10px] text-indigo-200 block">Over-Riding Share</span>
-                <span className="font-extrabold text-emerald-300 text-sm">₹ 23,649.23</span>
+                <span className="font-extrabold text-emerald-300 text-sm">
+                  ₹ {Number(agent.mlmCommissionEarned || 0).toLocaleString('en-IN')}
+                </span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated Extra Bonus Wallet (Separate from Main Wallet) */}
+        <div className="p-5 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50/70 to-amber-50 border border-amber-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-sm font-extrabold text-slate-900">
+                  Extra Bonus Wallet (DRD / FD / RD Daily Target)
+                </h4>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">
+                  SEPARATE BONUS WALLET
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Collect <strong>₹50,000+ daily</strong> in <strong>DRD, FD, RD</strong> (Loans excluded) every day of the month to earn <strong>₹2,000/month</strong> per ₹50k slab (₹1L = ₹4,000, ₹1.5L = ₹6,000, ₹2L = ₹8,000).
+              </p>
+              {bonusInfo && !bonusInfo.isQualified && bonusInfo.disqualificationReason && (
+                <p className="text-[11px] font-bold text-rose-600 mt-1">
+                  ⚠ Disqualified this month: {bonusInfo.disqualificationReason}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0 text-center">
+            <div className="px-3.5 py-2 rounded-2xl bg-white border border-amber-200">
+              <span className="text-[10px] text-slate-500 font-semibold block">Bonus Wallet</span>
+              <strong className="text-base font-black text-amber-700">
+                ₹ {Number(bonusInfo?.bonusWalletBalance ?? agent.bonusWalletBalance ?? 0).toLocaleString('en-IN')}
+              </strong>
+            </div>
+            <div className="px-3.5 py-2 rounded-2xl bg-white border border-amber-200">
+              <span className="text-[10px] text-slate-500 font-semibold block">Today (DRD/FD/RD)</span>
+              <strong className="text-sm font-extrabold text-slate-900">
+                ₹ {Number(bonusInfo?.todayEligibleCollection || 0).toLocaleString('en-IN')}
+              </strong>
+            </div>
+            <div className="px-3.5 py-2 rounded-2xl bg-white border border-amber-200">
+              <span className="text-[10px] text-slate-500 font-semibold block">Today (Loan Col.)</span>
+              <strong className="text-sm font-extrabold text-indigo-700">
+                ₹ {Number(bonusInfo?.todayLoanCollection || 0).toLocaleString('en-IN')}
+              </strong>
+            </div>
+            <div className="px-3.5 py-2 rounded-2xl bg-white border border-amber-200">
+              <span className="text-[10px] text-slate-500 font-semibold block">Month Streak</span>
+              <strong
+                className={`text-sm font-extrabold ${
+                  bonusInfo?.isQualified ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {bonusInfo
+                  ? bonusInfo.isQualified
+                    ? `₹${bonusInfo.projectedMonthlyBonus.toLocaleString('en-IN')} (${bonusInfo.daysQualifiedCount}/${bonusInfo.daysEvaluated}d)`
+                    : `₹0 (${bonusInfo.daysQualifiedCount}/${bonusInfo.daysEvaluated}d)`
+                  : '0/0d'}
+              </strong>
             </div>
           </div>
         </div>
@@ -368,6 +480,8 @@ export default function AgentDashboardPage() {
         {/* 6 Core Modules Switcher (Tabs) */}
         <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center gap-1.5">
           {[
+            { key: 'drd', label: 'DRD Daily Collection', icon: Calendar },
+            { key: 'daily-savings', label: 'Daily Savings (365d)', icon: PiggyBank },
             { key: 'savings', label: '1. Savings Account', icon: PiggyBank },
             { key: 'renewal', label: '2. Renewal (DRD / RD)', icon: RefreshCw },
             { key: 'query', label: '3. Query Account & Reports', icon: FileText },
@@ -396,6 +510,18 @@ export default function AgentDashboardPage() {
         </div>
 
         {/* Active Module Content Renderer */}
+        {mainModule === 'drd' && (
+          <AgentDrdCollectionView agent={agent} onUpdateWallet={handleUpdateWallet} />
+        )}
+
+        {mainModule === 'daily-savings' && (
+          <AgentDailySavingsView
+            agent={agent}
+            customers={customers}
+            onUpdateWallet={handleUpdateWallet}
+          />
+        )}
+
         {mainModule === 'savings' && (
           <AgentSavingsView
             agent={agent}

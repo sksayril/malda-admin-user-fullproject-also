@@ -30,7 +30,19 @@ const BranchSchema = new Schema(
     manager: { type: String, required: true },
     location: { type: String, required: true },
     agentsCount: { type: Number, default: 0 },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     tenantId: { type: String, default: 'TNT001', index: true },
   },
   { timestamps: true }
@@ -45,7 +57,19 @@ const AgentSchema = new Schema(
     email: { type: String, default: '' },
     password: { type: String, default: 'agent123' },
     branch: { type: String, required: true },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     referralCode: { type: String, default: 'AGT-3601' },
     sponsorAgentId: { type: String, default: '' },
     sponsorReferralCode: { type: String, default: '' },
@@ -54,8 +78,10 @@ const AgentSchema = new Schema(
     directAgentsCount: { type: Number, default: 0 },
     totalTeamCount: { type: Number, default: 0 },
     mlmCommissionEarned: { type: Number, default: 0 },
-    walletBalance: { type: Number, default: 18450 },
-    totalCommission: { type: Number, default: 42500 },
+    walletBalance: { type: Number, default: 0 },
+    bonusWalletBalance: { type: Number, default: 0 },
+    totalMonthlyBonusEarned: { type: Number, default: 0 },
+    totalCommission: { type: Number, default: 0 },
     totalDirectCustomers: { type: Number, default: 24 },
     online: { type: Boolean, default: true },
     lastActive: { type: String, default: 'Just now' },
@@ -96,7 +122,19 @@ const CustomerSchema = new Schema(
     savingsBalance: { type: Number, default: 25400 },
     dob: { type: String, default: '' },
     type: { type: String, enum: ['Loan', 'FD', 'RD', 'MIS'], default: 'Loan' },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     kycStatus: {
       type: String,
       enum: ['Verified', 'Pending', 'Rejected', 'Under Review'],
@@ -124,7 +162,7 @@ const LoanApplicationSchema = new Schema(
     agentReferralCode: { type: String, default: '' },
     loanType: {
       type: String,
-      enum: ['Personal Loan', 'Business Loan', 'Emergency Loan', 'Small Loan', 'Daily Loan'],
+      enum: ['Personal Loan', 'Business Loan', 'Emergency Loan', 'Small Loan', 'Daily Loan', 'Direct Loan'],
       default: 'Personal Loan',
     },
     amount: { type: Number, required: true },
@@ -196,7 +234,7 @@ const CollectionSchema = new Schema(
     loanId: { type: String, default: '', index: true },
     type: { type: String, default: 'EMI' },
     amount: { type: Number, required: true },
-    mode: { type: String, enum: ['UPI', 'Cash', 'Bank', 'Wallet'], default: 'UPI' },
+    mode: { type: String, enum: ['UPI', 'Cash', 'Bank', 'Wallet', 'Online', 'Razorpay'], default: 'UPI' },
     daysPaidCount: { type: Number, default: 1 },
     carryForwardSettled: { type: Number, default: 0 },
     date: { type: String, required: true },
@@ -211,7 +249,19 @@ const PartnerSchema = new Schema(
     partnerId: { type: String, required: true, unique: true },
     companyName: { type: String, required: true },
     domain: { type: String, required: true },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     plan: { type: String, enum: ['Basic', 'Professional', 'Enterprise'], default: 'Professional' },
     branchesCount: { type: Number, default: 1 },
   },
@@ -254,7 +304,19 @@ const UserSchema = new Schema(
       default: 'Super Admin',
     },
     mobile: { type: String, default: '+91 98765 43210' },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     tenantId: { type: String, default: 'TNT001', index: true },
     lastLogin: { type: String, default: 'Just now' },
   },
@@ -274,7 +336,19 @@ const ProductSchemeSchema = new Schema(
     agentCommissionPercent: { type: Number, default: 2.0 },
     isDailyLoan: { type: Boolean, default: false },
     dailyTenureDays: { type: Number, default: 100 },
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     description: { type: String },
     features: [{ type: String }],
     tenantId: { type: String, default: 'TNT001', index: true },
@@ -293,6 +367,13 @@ const GatewaySettingsSchema = new Schema(
     gatewayEnabled: { type: Boolean, default: true },
     currency: { type: String, default: 'INR' },
     onboardingCommission: { type: Number, default: 250 },
+    dailyBaseRatePer100Days: { type: Number, default: 10 },
+    dailyMinInterestRate: { type: Number, default: 2 },
+    dailyMaxInterestRate: { type: Number, default: 40 },
+    loanIncentivePer50k: { type: Number, default: 1500 },
+    drdLoan200DayIncentivePer50k: { type: Number, default: 2500 },
+    drdLoan30DayIncentivePer50k: { type: Number, default: 1000 },
+    directLoanIncentivePer50k: { type: Number, default: 2000 },
   },
   { timestamps: true }
 );
@@ -306,7 +387,19 @@ const MlmLevelConfigSchema = new Schema(
     fixedBonus: { type: Number, default: 0 }, // Flat joining / trigger bonus ₹
     minDirectReferrals: { type: Number, default: 0 }, // Condition: min direct agents required
     minBusinessVolume: { type: Number, default: 0 }, // Condition: min total team volume (₹)
-    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
+    status: { type: String, enum: ['Active', 'Inactive', 'Blocked'], default: 'Active' },
+    warningCount: { type: Number, default: 0 },
+    warningMessages: [
+      {
+        message: { type: String },
+        date: { type: String },
+        issuedBy: { type: String, default: 'Admin' },
+      },
+    ],
+    lastWarningDate: { type: String, default: '' },
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, default: '' },
+    blockedAt: { type: String, default: '' },
     description: { type: String, default: '' },
     tenantId: { type: String, default: 'TNT001', index: true },
   },
@@ -358,7 +451,7 @@ const PaymentTransactionSchema = new Schema(
     balanceAfter: { type: Number, default: 0 },
     paymentMode: {
       type: String,
-      enum: ['UPI', 'Cash', 'Bank Transfer', 'Razorpay', 'Wallet'],
+      enum: ['UPI', 'Cash', 'Bank Transfer', 'Razorpay', 'Wallet', 'Online'],
       default: 'UPI',
     },
     status: {
@@ -408,6 +501,74 @@ const DailyCollectionTaskSchema = new Schema(
   { timestamps: true }
 );
 
+// DRD / FDRD Daily Collection Setting Schema (Admin configures per-customer daily collection based on loan amount)
+const DrdSettingSchema = new Schema(
+  {
+    drdId: { type: String, required: true, unique: true },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    customerMobile: { type: String, default: '' },
+    agentId: { type: String, required: true, index: true },
+    agentName: { type: String, default: '' },
+    loanId: { type: String, default: '' },
+    planType: {
+      type: String,
+      enum: ['DRD', 'FDRD', 'DAILY_LOAN'],
+      default: 'DRD',
+    },
+    loanAmount: { type: Number, required: true },
+    interestRate: { type: Number, default: 10 },
+    totalPayable: { type: Number, required: true },
+    dailyAmount: { type: Number, required: true },
+    totalDays: { type: Number, default: 100 },
+    daysPaid: { type: Number, default: 0 },
+    totalCollected: { type: Number, default: 0 },
+    remainingAmount: { type: Number, default: 0 },
+    lastCollectedDate: { type: String, default: '' },
+    startDate: { type: String, default: '' },
+    status: {
+      type: String,
+      enum: ['Active', 'Paused', 'Completed'],
+      default: 'Active',
+    },
+    notes: { type: String, default: '' },
+    createdBy: { type: String, default: 'Admin' },
+    tenantId: { type: String, default: 'TNT001', index: true },
+  },
+  { timestamps: true }
+);
+
+// Daily Savings Scheme Account Schema (Based on 365-Day Slabs Rs. 10 to Rs. 2,000)
+const DailySavingsAccountSchema = new Schema(
+  {
+    accountId: { type: String, required: true, unique: true },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    customerMobile: { type: String, default: '' },
+    agentId: { type: String, default: '', index: true },
+    agentName: { type: String, default: '' },
+    dailyDeposit: { type: Number, required: true }, // Rs. 10 to Rs. 2,000
+    totalDays: { type: Number, default: 365 },
+    daysPaid: { type: Number, default: 0 },
+    totalDepositTarget: { type: Number, required: true }, // dailyDeposit * 365
+    estimatedInterest: { type: Number, required: true }, // dailyDeposit * 20
+    maturityAmount: { type: Number, required: true }, // dailyDeposit * 385
+    totalDeposited: { type: Number, default: 0 },
+    lastDepositDate: { type: String, default: '' },
+    startDate: { type: String, default: '' },
+    maturityDate: { type: String, default: '' },
+    status: {
+      type: String,
+      enum: ['Pending', 'Active', 'Matured', 'Closed'],
+      default: 'Active',
+    },
+    createdBy: { type: String, default: 'Admin' },
+    notes: { type: String, default: '' },
+    tenantId: { type: String, default: 'TNT001', index: true },
+  },
+  { timestamps: true }
+);
+
 // Export Mongoose Models (re-use if already compiled in Next.js hot reload)
 export const User = models.User || model('User', UserSchema);
 export const Society = models.Society || model('Society', SocietySchema);
@@ -427,5 +588,9 @@ export const PaymentTransactionModel =
   models.PaymentTransaction || model('PaymentTransaction', PaymentTransactionSchema);
 export const DailyCollectionTask =
   models.DailyCollectionTask || model('DailyCollectionTask', DailyCollectionTaskSchema);
+export const DrdSetting =
+  models.DrdSetting || model('DrdSetting', DrdSettingSchema);
+export const DailySavingsAccount =
+  models.DailySavingsAccount || model('DailySavingsAccount', DailySavingsAccountSchema);
 
 

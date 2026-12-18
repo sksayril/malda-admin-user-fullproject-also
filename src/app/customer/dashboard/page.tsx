@@ -33,6 +33,8 @@ import LatePaymentChart from '@/components/customer/LatePaymentChart';
 import InvestmentsSection from '@/components/customer/InvestmentsSection';
 import LoansSection from '@/components/customer/LoansSection';
 import PaymentHistorySection from '@/components/customer/PaymentHistorySection';
+import DrdSettingsSection, { CustomerDrdSetting } from '@/components/customer/DrdSettingsSection';
+import DailySavingsSection from '@/components/customer/DailySavingsSection';
 
 export default function CustomerDashboardPage() {
   const router = useRouter();
@@ -41,8 +43,9 @@ export default function CustomerDashboardPage() {
   const [deposits, setDeposits] = useState<DepositAccount[]>([]);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
+  const [drdSettings, setDrdSettings] = useState<CustomerDrdSetting[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'overview' | 'payments' | 'investments' | 'loans' | 'latechart' | 'kyc'>('overview');
+  const [activeView, setActiveView] = useState<'overview' | 'drd' | 'daily-savings' | 'payments' | 'investments' | 'loans' | 'latechart' | 'kyc'>('overview');
 
   // Deposit/Withdraw modal
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
@@ -59,6 +62,7 @@ export default function CustomerDashboardPage() {
           if (res.data.deposits) setDeposits(res.data.deposits);
           if (res.data.collections) setCollections(res.data.collections);
           if (res.data.transactions) setTransactions(res.data.transactions);
+          if (res.data.drdSettings) setDrdSettings(res.data.drdSettings);
         }
       })
       .catch((err) => console.warn('Error loading customer data:', err))
@@ -110,7 +114,7 @@ export default function CustomerDashboardPage() {
     e.preventDefault();
     if (!customer) return;
     const addAmt = Number(depositAmount);
-    const updatedBalance = (customer.savingsBalance || 25400) + addAmt;
+    const updatedBalance = (customer.savingsBalance || 0) + addAmt;
     const updated = { ...customer, savingsBalance: updatedBalance };
     setCustomer(updated);
     localStorage.setItem('mc360_customer_session', JSON.stringify(updated));
@@ -249,6 +253,8 @@ export default function CustomerDashboardPage() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {[
               { id: 'overview', label: 'Overview & Debit Card' },
+              { id: 'daily-savings', label: 'Daily Savings (365d)' },
+              { id: 'drd', label: 'DRD / Daily Collection' },
               { id: 'payments', label: '💳 Payment History & Passbook' },
               { id: 'investments', label: 'FD / RD / MIS' },
               { id: 'loans', label: 'Loans & Daily Loan' },
@@ -277,7 +283,7 @@ export default function CustomerDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left: Debit Card Component */}
               <div className="lg:col-span-6">
-                <VirtualDebitCard customer={customer} balance={customer.savingsBalance || 25400} />
+                <VirtualDebitCard customer={customer} balance={customer.savingsBalance || 0} />
               </div>
 
               {/* Right: Balance & Quick Stats */}
@@ -287,7 +293,7 @@ export default function CustomerDashboardPage() {
                     <div>
                       <span className="text-xs font-semibold text-slate-500">Savings Account Balance</span>
                       <h3 className="text-2xl font-extrabold text-slate-900 mt-0.5">
-                        ₹ {(customer.savingsBalance || 25400).toLocaleString('en-IN')}
+                        ₹ {(customer.savingsBalance || 0).toLocaleString('en-IN')}
                       </h3>
                     </div>
                     <button
@@ -316,7 +322,7 @@ export default function CustomerDashboardPage() {
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100">
                       <span className="text-[11px] text-slate-500 font-medium block">Assigned Agent</span>
                       <span className="text-xs font-bold text-slate-800">
-                        {customer.referralCode || 'AGT-3601'}
+                        {customer.referralCode || 'Not Assigned'}
                       </span>
                     </div>
                   </div>
@@ -432,6 +438,23 @@ export default function CustomerDashboardPage() {
             onAddDeposit={handleAddDeposit}
             customerName={customer.name}
             customerId={customer.customerId}
+          />
+        )}
+
+        {activeView === 'daily-savings' && (
+          <DailySavingsSection
+            customerId={customer.customerId}
+            customerName={customer.name}
+            customerMobile={customer.mobile}
+          />
+        )}
+
+        {activeView === 'drd' && (
+          <DrdSettingsSection
+            drdSettings={drdSettings}
+            collections={collections}
+            customerId={customer.customerId}
+            onRefresh={() => fetchCustomerData(customer)}
           />
         )}
 

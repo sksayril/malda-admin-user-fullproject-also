@@ -7,15 +7,17 @@ import { useAdmin } from '@/context/AdminContext';
 
 export default function LoansPage() {
   const router = useRouter();
-  const { loans, addLoan } = useAdmin();
+  const { loans, agents, addLoan } = useAdmin();
 
   return (
     <LoansView
       loans={loans}
+      agents={agents}
       onSelectLoan={(loan) => {
         router.push(`/admin/loans/${loan.loanId}`);
       }}
       onAddLoan={addLoan}
+      onRefreshLoans={() => window.location.reload()}
     />
   );
 }

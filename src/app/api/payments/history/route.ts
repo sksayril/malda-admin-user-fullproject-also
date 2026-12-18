@@ -217,15 +217,7 @@ export async function GET(req: Request) {
       );
     }
 
-    // Auto-seed initial transactions if collection is empty
-    const totalCount = await PaymentTransactionModel.countDocuments();
-    if (totalCount === 0) {
-      try {
-        await PaymentTransactionModel.insertMany(SEED_TRANSACTIONS);
-      } catch (e) {
-        console.warn('Seed transactions error:', e);
-      }
-    }
+    // No auto-seed: strictly return real transactions from MongoDB
 
     // Build filter query
     const filter: any = {};
@@ -234,20 +226,16 @@ export async function GET(req: Request) {
       filter.$or = [
         { userId },
         { agentId },
-        { customerName: { $regex: userId, $options: 'i' } },
-        { agentName: { $regex: agentId, $options: 'i' } },
       ];
     } else if (userId) {
       filter.$or = [
         { userId },
         { userName: { $regex: userId, $options: 'i' } },
-        { userType: { $in: ['Customer', 'Both'] } },
       ];
     } else if (agentId) {
       filter.$or = [
         { agentId },
         { agentName: { $regex: agentId, $options: 'i' } },
-        { userType: { $in: ['Agent', 'Both'] } },
       ];
     }
 

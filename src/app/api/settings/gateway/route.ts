@@ -37,9 +37,16 @@ export async function POST(req: Request) {
       gatewayEnabled = true,
       currency = 'INR',
       onboardingCommission = 250,
+      dailyBaseRatePer100Days,
+      dailyMinInterestRate,
+      dailyMaxInterestRate,
+      loanIncentivePer50k,
+      drdLoan200DayIncentivePer50k,
+      drdLoan30DayIncentivePer50k,
+      directLoanIncentivePer50k,
     } = body;
 
-    const payload = {
+    const payload: Record<string, any> = {
       configKey: 'GLOBAL_SETTINGS',
       razorpayKeyId: razorpayKeyId || 'rzp_test_1DP5mmOlF5G5ag',
       razorpayKeySecret: razorpayKeySecret || 'sK_test_9019283921831',
@@ -49,6 +56,28 @@ export async function POST(req: Request) {
       currency: currency || 'INR',
       onboardingCommission: Number(onboardingCommission) || 250,
     };
+
+    if (dailyBaseRatePer100Days !== undefined) {
+      payload.dailyBaseRatePer100Days = Number(dailyBaseRatePer100Days);
+    }
+    if (dailyMinInterestRate !== undefined) {
+      payload.dailyMinInterestRate = Number(dailyMinInterestRate);
+    }
+    if (dailyMaxInterestRate !== undefined) {
+      payload.dailyMaxInterestRate = Number(dailyMaxInterestRate);
+    }
+    if (loanIncentivePer50k !== undefined) {
+      payload.loanIncentivePer50k = Number(loanIncentivePer50k);
+    }
+    if (drdLoan200DayIncentivePer50k !== undefined) {
+      payload.drdLoan200DayIncentivePer50k = Number(drdLoan200DayIncentivePer50k);
+    }
+    if (drdLoan30DayIncentivePer50k !== undefined) {
+      payload.drdLoan30DayIncentivePer50k = Number(drdLoan30DayIncentivePer50k);
+    }
+    if (directLoanIncentivePer50k !== undefined) {
+      payload.directLoanIncentivePer50k = Number(directLoanIncentivePer50k);
+    }
 
     try {
       const conn = await connectToDatabase();

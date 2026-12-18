@@ -15,7 +15,7 @@ import {
 } from '@/types';
 
 export const INITIAL_SOCIETY: SocietyInfo = {
-  name: 'Multi Credit Society',
+  name: 'জনকল্যাণ মাল্টিপারপাস প্রোপার্টি সোসাইটি লিমিটেড',
   regNumber: 'MSCS/2024/101',
   panNumber: 'GDFR367232RF',
   contact: '+91 98765 43210',

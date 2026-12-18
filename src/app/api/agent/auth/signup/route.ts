@@ -84,8 +84,8 @@ export async function POST(req: Request) {
       directAgentsCount: 0,
       totalTeamCount: 0,
       mlmCommissionEarned: 0,
-      walletBalance: 2500, // Welcome signup bonus
-      totalCommission: 2500,
+      walletBalance: 0,
+      totalCommission: 0,
       totalDirectCustomers: 0,
       online: true,
       lastActive: 'Just now',

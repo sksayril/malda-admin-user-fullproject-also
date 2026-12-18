@@ -134,6 +134,14 @@ export default function CollectionsView({
           </button>
 
           <button
+            onClick={() => onNavigate('drd-settings')}
+            className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <CalendarCheck className="w-4 h-4" />
+            <span>DRD Settings</span>
+          </button>
+
+          <button
             onClick={() => setIsAssignModalOpen(true)}
             className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-500/20 transition flex items-center gap-1.5 cursor-pointer"
           >

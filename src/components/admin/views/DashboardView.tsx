@@ -18,13 +18,31 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { AdminViewId } from '../AdminSidebar';
+import { useAdmin } from '@/context/AdminContext';
 
 interface DashboardViewProps {
   onNavigate: (view: AdminViewId) => void;
 }
 
 export default function DashboardView({ onNavigate }: DashboardViewProps) {
-  const [timeRange, setTimeRange] = useState('01 Sep 2026 - 30 Sep 2026');
+  const { customers, agents, branches, loans, deposits, collections } = useAdmin();
+  const [timeRange, setTimeRange] = useState('Live Database');
+
+  const totalCustomers = customers.length;
+  const activeCustomers = customers.filter((c) => c.status === 'Active').length;
+  const totalAgents = agents.length;
+  const activeAgents = agents.filter((a) => a.status === 'Active').length;
+  const totalBranches = branches.length;
+  const totalLoansCount = loans.length;
+  const approvedLoansCount = loans.filter((l) => l.status === 'Approved').length;
+  const disbursedLoansCount = loans.filter((l) => l.status === 'Disbursed').length;
+  const totalCollectionAmt = collections.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+  const outstandingAmt = loans
+    .filter((l) => l.status === 'Approved' || l.status === 'Disbursed')
+    .reduce((s, l) => s + Math.max(0, (Number(l.totalPayable || l.amount) || 0) - (Number(l.totalCollected) || 0)), 0);
+  const fdTotal = deposits.filter((d) => d.type === 'FD').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const rdTotal = deposits.filter((d) => d.type === 'RD').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+  const misTotal = deposits.filter((d) => d.type === 'MIS').reduce((s, d) => s + (Number(d.amount) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -67,10 +85,10 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">12,458</div>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">{totalCustomers.toLocaleString('en-IN')}</div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-600 font-medium">
             <TrendingUp className="w-3 h-3" />
-            <span>+8.4% from last month</span>
+            <span>Live from MongoDB</span>
           </div>
         </div>
 
@@ -85,9 +103,9 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
               <UserCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">8,970</div>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">{activeCustomers.toLocaleString('en-IN')}</div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-            <span>72% active portfolio</span>
+            <span>{totalCustomers > 0 ? Math.round((activeCustomers / totalCustomers) * 100) : 0}% active portfolio</span>
           </div>
         </div>
 
@@ -102,9 +120,9 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">1,250</div>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">{totalAgents.toLocaleString('en-IN')}</div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-purple-600 font-medium">
-            <span>890 on field today</span>
+            <span>{activeAgents} active agents</span>
           </div>
         </div>
 
@@ -119,9 +137,9 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
               <GitFork className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 tracking-tight">26</div>
+          <div className="text-2xl font-bold text-slate-900 tracking-tight">{totalBranches}</div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-sky-600 font-medium">
-            <span>5 Regional Hubs</span>
+            <span>Active branches</span>
           </div>
         </div>
       </div>
@@ -137,8 +155,8 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span className="text-xs font-medium text-slate-500">Loan Applications</span>
             <FileCheck className="w-4 h-4 text-indigo-500" />
           </div>
-          <div className="text-xl font-bold text-slate-900">1,245</div>
-          <span className="text-[10px] text-indigo-600 font-medium">+15 new today</span>
+          <div className="text-xl font-bold text-slate-900">{totalLoansCount}</div>
+          <span className="text-[10px] text-indigo-600 font-medium">Total applications</span>
         </div>
 
         {/* Approved Loans */}
@@ -150,8 +168,10 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span className="text-xs font-medium text-slate-500">Approved Loans</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="text-xl font-bold text-slate-900">990</div>
-          <span className="text-[10px] text-emerald-600 font-medium">79.5% approval rate</span>
+          <div className="text-xl font-bold text-slate-900">{approvedLoansCount}</div>
+          <span className="text-[10px] text-emerald-600 font-medium">
+            {totalLoansCount > 0 ? Math.round((approvedLoansCount / totalLoansCount) * 100) : 0}% approval rate
+          </span>
         </div>
 
         {/* Disbursed Loans */}
@@ -163,8 +183,8 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span className="text-xs font-medium text-slate-500">Disbursed Loans</span>
             <CreditCard className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-xl font-bold text-slate-900">950</div>
-          <span className="text-[10px] text-amber-600 font-medium">Direct Bank Transfer</span>
+          <div className="text-xl font-bold text-slate-900">{disbursedLoansCount}</div>
+          <span className="text-[10px] text-amber-600 font-medium">Disbursed count</span>
         </div>
 
         {/* Total Collection */}
@@ -176,8 +196,8 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span className="text-xs font-medium text-slate-500">Total Collection</span>
             <ArrowDownRight className="w-4 h-4 text-blue-500" />
           </div>
-          <div className="text-xl font-bold text-slate-900">₹ 12.5 Cr</div>
-          <span className="text-[10px] text-blue-600 font-medium">Monthly volume</span>
+          <div className="text-xl font-bold text-slate-900">₹ {totalCollectionAmt.toLocaleString('en-IN')}</div>
+          <span className="text-[10px] text-blue-600 font-medium">{collections.length} receipts</span>
         </div>
       </div>
 
@@ -188,7 +208,7 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span>Outstanding</span>
             <AlertCircle className="w-4 h-4 text-rose-400" />
           </div>
-          <div className="text-lg font-bold text-white">₹ 5.8 Cr</div>
+          <div className="text-lg font-bold text-white">₹ {outstandingAmt.toLocaleString('en-IN')}</div>
           <span className="text-[10px] text-slate-400">Total active credit</span>
         </div>
 
@@ -197,8 +217,8 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span>FD Total</span>
             <PiggyBank className="w-4 h-4 text-purple-500" />
           </div>
-          <div className="text-lg font-bold text-slate-900">₹ 3.2 Cr</div>
-          <span className="text-[10px] text-purple-600">8.5% avg returns</span>
+          <div className="text-lg font-bold text-slate-900">₹ {fdTotal.toLocaleString('en-IN')}</div>
+          <span className="text-[10px] text-purple-600">Fixed deposits</span>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
@@ -206,8 +226,8 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span>RD Total</span>
             <Clock className="w-4 h-4 text-sky-500" />
           </div>
-          <div className="text-lg font-bold text-slate-900">₹ 1.8 Cr</div>
-          <span className="text-[10px] text-sky-600">Monthly recurring</span>
+          <div className="text-lg font-bold text-slate-900">₹ {rdTotal.toLocaleString('en-IN')}</div>
+          <span className="text-[10px] text-sky-600">Recurring deposits</span>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
@@ -215,7 +235,7 @@ export default function DashboardView({ onNavigate }: DashboardViewProps) {
             <span>MIS Total</span>
             <TrendingUp className="w-4 h-4 text-emerald-500" />
           </div>
-          <div className="text-lg font-bold text-slate-900">₹ 85.0 L</div>
+          <div className="text-lg font-bold text-slate-900">₹ {misTotal.toLocaleString('en-IN')}</div>
           <span className="text-[10px] text-emerald-600">Monthly income plan</span>
         </div>
       </div>

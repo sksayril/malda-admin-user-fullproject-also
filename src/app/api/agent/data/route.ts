@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Agent, Customer, Collection, DailyCollectionTask, MlmCommissionLog, PaymentTransactionModel, LoanApplicationModel } from '@/models';
+import { Agent, Customer, Collection, DailyCollectionTask, DrdSetting, MlmCommissionLog, PaymentTransactionModel, LoanApplicationModel } from '@/models';
 import { getAgentDownlineTree } from '@/lib/mlmService';
 
 export async function GET(req: Request) {
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
     let mlmCommissionLogs: any[] = [];
     let transactions: any[] = [];
     let dailyLoans: any[] = [];
+    let drdSettings: any[] = [];
     let dailyCollectionTasks: any[] = [];
     let dailyCollectionSummary = {
       totalTasks: 0,
@@ -172,6 +173,12 @@ export async function GET(req: Request) {
           totalCollected: totalTaskCollected,
           remainingAmount: Math.max(0, totalTarget - totalTaskCollected),
         };
+
+        drdSettings = await DrdSetting.find({
+          $or: [{ agentId: agent.agentId }, { customerId: { $in: customerIds } }],
+        })
+          .sort({ createdAt: -1 })
+          .lean();
       }
     }
 
@@ -205,6 +212,7 @@ export async function GET(req: Request) {
         dailySummary,
         dailyCollectionTasks,
         dailyCollectionSummary,
+        drdSettings,
         commissionBreakdown,
       },
     });

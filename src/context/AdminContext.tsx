@@ -74,16 +74,16 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Domain State synced with MongoDB
+  // Domain State synced strictly with MongoDB (no dummy data)
   const [society, setSociety] = useState<SocietyInfo>(INITIAL_SOCIETY);
-  const [branches, setBranches] = useState<Branch[]>(INITIAL_BRANCHES);
-  const [agents, setAgents] = useState<Agent[]>(INITIAL_AGENTS);
-  const [customers, setCustomers] = useState<Customer[]>(INITIAL_CUSTOMERS);
-  const [loans, setLoans] = useState<LoanApplication[]>(INITIAL_LOANS);
-  const [deposits, setDeposits] = useState<DepositAccount[]>(INITIAL_DEPOSITS);
-  const [collections, setCollections] = useState<CollectionRecord[]>(INITIAL_COLLECTIONS);
-  const [partners, setPartners] = useState<WhiteLabelPartner[]>(INITIAL_PARTNERS);
-  const [users, setUsers] = useState<SystemUser[]>(INITIAL_USERS);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loans, setLoans] = useState<LoanApplication[]>([]);
+  const [deposits, setDeposits] = useState<DepositAccount[]>([]);
+  const [collections, setCollections] = useState<CollectionRecord[]>([]);
+  const [partners, setPartners] = useState<WhiteLabelPartner[]>([]);
+  const [users, setUsers] = useState<SystemUser[]>([]);
 
   // Initialize session & DB data
   useEffect(() => {
@@ -108,10 +108,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('mc360_admin_session', JSON.stringify(defaultUser));
     }
 
-    // Auto seed MongoDB
-    fetch('/api/seed', { method: 'POST' }).catch(() => {});
-
-    // Fetch live collections from MongoDB
+    // Fetch live collections from MongoDB (no dummy auto-seed)
     const fetchDb = async () => {
       try {
         const [cRes, lRes, bRes, aRes, dRes, colRes, pRes, uRes] = await Promise.allSettled([

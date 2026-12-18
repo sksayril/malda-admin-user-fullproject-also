@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { Customer, LoanApplicationModel, Deposit, Collection, PaymentTransactionModel } from '@/models';
+import { Customer, LoanApplicationModel, Deposit, Collection, PaymentTransactionModel, DrdSetting } from '@/models';
 
 export async function GET(req: Request) {
   try {
@@ -19,6 +19,7 @@ export async function GET(req: Request) {
     let deposits: any[] = [];
     let collections: any[] = [];
     let transactions: any[] = [];
+    let drdSettings: any[] = [];
 
     const conn = await connectToDatabase();
     if (conn) {
@@ -50,6 +51,10 @@ export async function GET(req: Request) {
             { userName: { $regex: customer.name, $options: 'i' } },
           ],
         }).sort({ createdAt: -1 }).limit(50).lean();
+
+        drdSettings = await DrdSetting.find({
+          $or: [{ customerId: customer.customerId }, { customerName: customer.name }],
+        }).sort({ createdAt: -1 }).lean();
       }
     }
 
@@ -104,6 +109,7 @@ export async function GET(req: Request) {
         deposits,
         collections,
         transactions,
+        drdSettings,
         latePaymentChart,
       },
     });

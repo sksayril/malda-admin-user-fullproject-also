@@ -30,7 +30,7 @@ if (!cached) {
 export async function connectToDatabase(): Promise<typeof mongoose | null> {
   if (!MONGODB_URI) return null;
 
-  if (cached!.conn) {
+  if (cached!.conn && mongoose.connection.readyState === 1) {
     return cached!.conn;
   }
 
@@ -38,6 +38,7 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
     const opts = {
       bufferCommands: false,
       serverSelectionTimeoutMS: 8000,
+      family: 4,
     };
 
     cached!.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {

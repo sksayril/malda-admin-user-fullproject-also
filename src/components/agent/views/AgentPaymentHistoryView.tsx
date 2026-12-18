@@ -44,12 +44,12 @@ export default function AgentPaymentHistoryView({
 
   // New Field Collection Modal
   const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
-  const [custName, setCustName] = useState('ANUP SAHA');
-  const [custId, setCustId] = useState('DD00045883');
-  const [collectAmount, setCollectAmount] = useState('3000');
+  const [custName, setCustName] = useState('');
+  const [custId, setCustId] = useState('');
+  const [collectAmount, setCollectAmount] = useState('');
   const [collectType, setCollectType] = useState<'RENEWAL' | 'LOAN_EMI' | 'DEPOSIT'>('RENEWAL');
   const [collectMode, setCollectMode] = useState<'Cash' | 'UPI' | 'Bank Transfer'>('Cash');
-  const [collectNotes, setCollectNotes] = useState('Daily deposit 10-day renewal');
+  const [collectNotes, setCollectNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -229,7 +229,7 @@ export default function AgentPaymentHistoryView({
               </span>
             </div>
             <h4 className="text-xl font-black mt-1 text-white">
-              ₹ {Number(agent.walletBalance || 24500).toLocaleString('en-IN')}
+              ₹ {Number(agent.walletBalance || 0).toLocaleString('en-IN')}
             </h4>
           </div>
           <button

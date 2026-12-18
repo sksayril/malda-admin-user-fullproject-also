@@ -22,6 +22,8 @@ import {
   LogOut,
   ChevronRight,
   Sliders,
+  CalendarCheck,
+  ArrowRightLeft,
 } from 'lucide-react';
 
 export type AdminViewId =
@@ -35,6 +37,9 @@ export type AdminViewId =
   | 'loan-details'
   | 'deposits'
   | 'collections'
+  | 'drd-settings'
+  | 'daily-savings'
+  | 'customer-reschedule'
   | 'agent-collection'
   | 'location-tracking'
   | 'mlm'
@@ -66,6 +71,9 @@ export default function AdminSidebar({
     { href: '/admin/loans', label: 'Loan Management', icon: CreditCard },
     { href: '/admin/deposits', label: 'Deposit Management', icon: PiggyBank },
     { href: '/admin/collections', label: 'Collection Management', icon: Receipt },
+    { href: '/admin/drd-settings', label: 'DRD / Daily Settings', icon: CalendarCheck },
+    { href: '/admin/daily-savings', label: 'Daily Savings (365d)', icon: PiggyBank },
+    { href: '/admin/customer-reschedule', label: 'Customer Reschedule', icon: ArrowRightLeft },
     { href: '/admin/location-tracking', label: 'Location Tracking', icon: MapPin },
     { href: '/admin/mlm', label: 'MLM / Commission', icon: Share2 },
     { href: '/admin/white-label', label: 'White Label', icon: Globe },
