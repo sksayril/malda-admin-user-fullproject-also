@@ -46,6 +46,7 @@ import AgentProfileChainView from '@/components/agent/views/AgentProfileChainVie
 import AgentPaymentHistoryView from '@/components/agent/views/AgentPaymentHistoryView';
 import AgentDrdCollectionView from '@/components/agent/views/AgentDrdCollectionView';
 import AgentDailySavingsView from '@/components/agent/views/AgentDailySavingsView';
+import AgentLoanManagementView from '@/components/agent/views/AgentLoanManagementView';
 
 export default function AgentDashboardPage() {
   const router = useRouter();
@@ -57,7 +58,7 @@ export default function AgentDashboardPage() {
   const [bonusInfo, setBonusInfo] = useState<any>(null);
 
   // 7 Main Core Functional Modules
-  const [mainModule, setMainModule] = useState<'savings' | 'daily-savings' | 'renewal' | 'drd' | 'query' | 'orc' | 'profile' | 'payments'>('drd');
+  const [mainModule, setMainModule] = useState<'savings' | 'daily-savings' | 'loans' | 'renewal' | 'drd' | 'query' | 'orc' | 'profile' | 'payments'>('drd');
 
   const [loading, setLoading] = useState(true);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -482,6 +483,7 @@ export default function AgentDashboardPage() {
           {[
             { key: 'drd', label: 'DRD Daily Collection', icon: Calendar },
             { key: 'daily-savings', label: 'Daily Savings (365d)', icon: PiggyBank },
+            { key: 'loans', label: 'Loan Management', icon: CreditCard },
             { key: 'savings', label: '1. Savings Account', icon: PiggyBank },
             { key: 'renewal', label: '2. Renewal (DRD / RD)', icon: RefreshCw },
             { key: 'query', label: '3. Query Account & Reports', icon: FileText },
@@ -516,6 +518,14 @@ export default function AgentDashboardPage() {
 
         {mainModule === 'daily-savings' && (
           <AgentDailySavingsView
+            agent={agent}
+            customers={customers}
+            onUpdateWallet={handleUpdateWallet}
+          />
+        )}
+
+        {mainModule === 'loans' && (
+          <AgentLoanManagementView
             agent={agent}
             customers={customers}
             onUpdateWallet={handleUpdateWallet}

@@ -315,13 +315,12 @@ export default function LoansSection({
                         </span>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          dLoan.status === 'Pending'
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${dLoan.status === 'Pending'
                             ? 'bg-amber-100 text-amber-800 border-amber-300'
                             : dLoan.status === 'Rejected'
-                            ? 'bg-rose-100 text-rose-800 border-rose-200'
-                            : 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                        }`}
+                              ? 'bg-rose-100 text-rose-800 border-rose-200'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                          }`}
                       >
                         {dLoan.status === 'Pending' ? 'Pending Admin Approval' : dLoan.status}
                       </span>
@@ -635,11 +634,10 @@ export default function LoansSection({
                         key={opt.mo}
                         type="button"
                         onClick={() => setSelectedMonths(opt.mo)}
-                        className={`py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer ${
-                          selectedMonths === opt.mo
+                        className={`py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer ${selectedMonths === opt.mo
                             ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
+                          }`}
                       >
                         {opt.label}
                       </button>
@@ -664,11 +662,10 @@ export default function LoansSection({
                         key={d}
                         type="button"
                         onClick={() => setSelectedDays(d)}
-                        className={`py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer ${
-                          selectedDays === d
+                        className={`py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer ${selectedDays === d
                             ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
+                          }`}
                       >
                         {d}d
                       </button>
