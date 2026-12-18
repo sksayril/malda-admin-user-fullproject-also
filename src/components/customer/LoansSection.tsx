@@ -72,8 +72,8 @@ export default function LoansSection({
   const baseInterestRate = adminInterestRules?.baseRate ?? (selectedScheme ? selectedScheme.interestRate : 10.0);
   const minInterestRate = adminInterestRules?.minRate ?? 2;
   const maxInterestRate = adminInterestRules?.maxRate ?? 40;
-  const tenureMonths = isDaily ? Math.ceil(selectedDays / 30) : selectedMonths || (selectedScheme ? selectedScheme.tenureMonths : 36);
   const isDaily = selectedScheme?.isDailyLoan || false;
+  const tenureMonths = isDaily ? Math.ceil(selectedDays / 30) : selectedMonths || (selectedScheme ? selectedScheme.tenureMonths : 36);
 
   // Dynamic interest: fewer days = lower interest, more days = higher interest (controlled by Admin)
   const getDynamicDailyRate = (baseRate: number, days: number) => {
